@@ -83,8 +83,8 @@ bot.start(async (ctx) => {
   await ctx.reply(
     'Привіт! Це пісюнковий бот 🍆\n\n' +
       'Команди:\n' +
-      '• подрюнькати малого — раз на день (−5…+10 см)\n' +
-      '• найбільший член — топ гравців\n\n' +
+      '• подрюнькати малого / /podryunkaty — раз на день (−5…+10 см)\n' +
+      '• найбільший член / /leaderboard / /top_piska — топ гравців\n\n' +
       'О 00:00 можна грати знову.',
   );
 });
@@ -92,6 +92,7 @@ bot.start(async (ctx) => {
 bot.command('podryunkaty', handlePlay);
 bot.command('leaderboard', handleLeaderboard);
 bot.command('top', handleLeaderboard);
+bot.command('top_piska', handleLeaderboard);
 
 bot.hears(/^подрюнькати\s+малого$/i, handlePlay);
 bot.hears(/^найбільший\s+член$/i, handleLeaderboard);
