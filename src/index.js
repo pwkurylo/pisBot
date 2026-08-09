@@ -7,6 +7,7 @@ import {
   getLastUnlucky,
   setLastUnlucky,
   getLeaderboard,
+  getAllPlayers,
 } from './db.js';
 import { fillPlayMessage } from './playMessages.js';
 
@@ -97,12 +98,47 @@ async function handleLeaderboard(ctx) {
   );
 }
 
+async function handleAllPlayers(ctx) {
+  const players = getAllPlayers();
+
+  if (players.length === 0) {
+    await ctx.reply(
+      'Поки нікого немає. Напиши «подрюнькати малого», щоб стати першим 👀',
+    );
+    return;
+  }
+
+  const lines = players.map((u, i) => {
+    return `${i + 1}. ${withoutMention(u.nickname)} — ${formatCm(u.penis_length)}`;
+  });
+
+  const header = `🍆 Усі гравці (${players.length}):\n`;
+  const chunks = [];
+  let chunk = header;
+
+  for (const line of lines) {
+    const next = `${chunk}\n${line}`;
+    if (next.length > 4000) {
+      chunks.push(chunk);
+      chunk = line;
+    } else {
+      chunk = next;
+    }
+  }
+  chunks.push(chunk);
+
+  for (const text of chunks) {
+    await ctx.reply(text);
+  }
+}
+
 bot.start(async (ctx) => {
   await ctx.reply(
     'Привіт! Це пісюнковий бот 🍆\n\n' +
       'Команди:\n' +
       '• подрюнькати малого / /podryunkaty — раз на день (−5…+10 см)\n' +
-      '• найбільший член / /leaderboard / /top_piska — топ гравців\n\n' +
+      '• найбільший член / /leaderboard / /top_piska — топ гравців\n' +
+      '• всі гравці / /players / /all_piska — повний список\n\n' +
       'О 00:00 можна грати знову.',
   );
 });
@@ -111,9 +147,12 @@ bot.command('podryunkaty', handlePlay);
 bot.command('leaderboard', handleLeaderboard);
 bot.command('top', handleLeaderboard);
 bot.command('top_piska', handleLeaderboard);
+bot.command('players', handleAllPlayers);
+bot.command('all_piska', handleAllPlayers);
 
 bot.hears(/^подрюнькати\s+малого$/i, handlePlay);
 bot.hears(/^найбільший\s+член$/i, handleLeaderboard);
+bot.hears(/^всі\s+гравці$/i, handleAllPlayers);
 
 bot.launch().then(() => {
   console.log('Пісюнковий бот запущено 🍆');

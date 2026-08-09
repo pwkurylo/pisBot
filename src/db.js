@@ -104,6 +104,14 @@ export function getLeaderboard(limit = 10) {
     .all(limit);
 }
 
+export function getAllPlayers() {
+  return db
+    .prepare(
+      'SELECT nickname, penis_length FROM users ORDER BY penis_length DESC, nickname ASC',
+    )
+    .all();
+}
+
 function todayDate() {
   // Локальна дата сервера (YYYY-MM-DD) — оновлення о 00:00
   const now = new Date();
