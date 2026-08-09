@@ -25,6 +25,25 @@ db.exec(`
   );
 `);
 
+function migrateStripMentionNicknames() {
+  const users = db
+    .prepare(`UPDATE users SET nickname = substr(nickname, 2) WHERE nickname LIKE '@%'`)
+    .run();
+  const unlucky = db
+    .prepare(
+      `UPDATE last_unlucky SET nickname = substr(nickname, 2) WHERE nickname LIKE '@%'`,
+    )
+    .run();
+
+  if (users.changes || unlucky.changes) {
+    console.log(
+      `Міграція ніків: users=${users.changes}, last_unlucky=${unlucky.changes}`,
+    );
+  }
+}
+
+migrateStripMentionNicknames();
+
 export function getOrCreateUser(telegramId, nickname) {
   const existing = db
     .prepare('SELECT * FROM users WHERE telegram_id = ?')

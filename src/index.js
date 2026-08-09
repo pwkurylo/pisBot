@@ -21,8 +21,12 @@ const bot = new Telegraf(token);
 function displayName(ctx) {
   const from = ctx.from;
   return from.username
-    ? `@${from.username}`
+    ? from.username
     : [from.first_name, from.last_name].filter(Boolean).join(' ') || `id${from.id}`;
+}
+
+function withoutMention(name) {
+  return String(name || '').replace(/^@/, '');
 }
 
 function randomDelta() {
@@ -39,7 +43,7 @@ async function handlePlay(ctx) {
 
   if (hasPlayedToday(user)) {
     await ctx.reply(
-      `${user.nickname}, ти вже подрюнькав сьогодні 🔥\n` +
+      `${withoutMention(user.nickname)}, ти вже подрюнькав сьогодні 🔥\n` +
         `Зараз: ${formatCm(user.penis_length)}\n` +
         `Спробуй знову після 00:00`,
     );
@@ -55,19 +59,19 @@ async function handlePlay(ctx) {
     delta <= 5 &&
     lastUnlucky &&
     lastUnlucky.telegram_id !== user.telegram_id
-      ? lastUnlucky.nickname
+      ? withoutMention(lastUnlucky.nickname)
       : null;
 
   await ctx.reply(
     fillPlayMessage(delta, {
-      nickname: updated.nickname,
+      nickname: withoutMention(updated.nickname),
       total: formatCm(updated.penis_length),
       lastUnlucky: mentionUnlucky,
     }),
   );
 
   if (delta < 0) {
-    setLastUnlucky(user.telegram_id, updated.nickname);
+    setLastUnlucky(user.telegram_id, withoutMention(updated.nickname));
   }
 }
 
@@ -81,12 +85,16 @@ async function handleLeaderboard(ctx) {
     return;
   }
 
+  const winner = withoutMention(top[0].nickname);
   const lines = top.map((u, i) => {
     const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`;
-    return `${medal} ${u.nickname} — ${formatCm(u.penis_length)}`;
+    return `${medal} ${withoutMention(u.nickname)} — ${formatCm(u.penis_length)}`;
   });
 
-  await ctx.reply(`🍆 Найбільший член:\n\n${lines.join('\n')}`);
+  await ctx.reply(
+    `В номінації «Найбільший хуй спільноти» сьогодні перемагає ${winner}\n\n` +
+      `🍆 Найбільший член:\n\n${lines.join('\n')}`,
+  );
 }
 
 bot.start(async (ctx) => {
