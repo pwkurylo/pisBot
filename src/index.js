@@ -4,8 +4,11 @@ import {
   getOrCreateUser,
   hasPlayedToday,
   playToday,
+  getLastUnlucky,
+  setLastUnlucky,
   getLeaderboard,
 } from './db.js';
+import { fillPlayMessage } from './playMessages.js';
 
 const token = process.env.BOT_TOKEN;
 if (!token) {
@@ -44,21 +47,28 @@ async function handlePlay(ctx) {
   }
 
   const delta = randomDelta();
+  const lastUnlucky = getLastUnlucky();
   const updated = playToday(user.telegram_id, delta);
-  const sign = delta > 0 ? '+' : '';
 
-  let mood;
-  if (delta >= 7) mood = 'вау, ріст пішов 🚀';
-  else if (delta > 0) mood = 'трохи підріс 🙂';
-  else if (delta === 0) mood = 'нуль — ні туди ні сюди 😐';
-  else if (delta >= -3) mood = 'трохи стислось 😬';
-  else mood = 'ой… похолодало 🥶';
+  const mentionUnlucky =
+    delta >= 1 &&
+    delta <= 5 &&
+    lastUnlucky &&
+    lastUnlucky.telegram_id !== user.telegram_id
+      ? lastUnlucky.nickname
+      : null;
 
   await ctx.reply(
-    `🔥 ${updated.nickname} подрюнькав малого!\n` +
-      `Сьогодні: ${sign}${delta} см — ${mood}\n` +
-      `Загалом: ${formatCm(updated.penis_length)}`,
+    fillPlayMessage(delta, {
+      nickname: updated.nickname,
+      total: formatCm(updated.penis_length),
+      lastUnlucky: mentionUnlucky,
+    }),
   );
+
+  if (delta < 0) {
+    setLastUnlucky(user.telegram_id, updated.nickname);
+  }
 }
 
 async function handleLeaderboard(ctx) {

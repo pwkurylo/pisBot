@@ -16,7 +16,13 @@ db.exec(`
     nickname TEXT NOT NULL,
     penis_length INTEGER NOT NULL DEFAULT 0,
     last_played_date TEXT
-  )
+  );
+
+  CREATE TABLE IF NOT EXISTS last_unlucky (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    telegram_id INTEGER NOT NULL,
+    nickname TEXT NOT NULL
+  );
 `);
 
 export function getOrCreateUser(telegramId, nickname) {
@@ -53,6 +59,22 @@ export function playToday(telegramId, delta) {
 
 export function hasPlayedToday(user) {
   return user.last_played_date === todayDate();
+}
+
+export function getLastUnlucky() {
+  return (
+    db.prepare('SELECT telegram_id, nickname FROM last_unlucky WHERE id = 1').get() ??
+    null
+  );
+}
+
+export function setLastUnlucky(telegramId, nickname) {
+  db.prepare(
+    `INSERT INTO last_unlucky (id, telegram_id, nickname) VALUES (1, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       telegram_id = excluded.telegram_id,
+       nickname = excluded.nickname`,
+  ).run(telegramId, nickname);
 }
 
 export function getLeaderboard(limit = 10) {
