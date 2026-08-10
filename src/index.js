@@ -162,7 +162,27 @@ bot.hears(/^подрюнькати\s+малого$/i, handlePlay);
 bot.hears(/^найбільший\s+член$/i, handleLeaderboard);
 bot.hears(/^всі\s+гравці$/i, handleAllPlayers);
 
-bot.launch().then(() => {
+const BOT_COMMANDS = [
+  { command: 'start', description: 'привіт і правила' },
+  { command: 'podryunkaty', description: 'подрюнькати малого' },
+  { command: 'top_piska', description: 'топ гравців' },
+  { command: 'players', description: 'усі гравці' },
+];
+
+async function registerBotCommands() {
+  const scopes = [
+    { type: 'default' },
+    { type: 'all_private_chats' },
+    { type: 'all_group_chats' },
+  ];
+
+  for (const scope of scopes) {
+    await bot.telegram.setMyCommands(BOT_COMMANDS, { scope });
+  }
+}
+
+bot.launch().then(async () => {
+  await registerBotCommands();
   console.log('Пісюнковий бот запущено 🍆');
 });
 
