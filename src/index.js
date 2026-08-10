@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { Telegraf } from 'telegraf';
 import {
+  initDb,
   getOrCreateUser,
   hasPlayedToday,
   playToday,
@@ -16,6 +17,8 @@ if (!token) {
   console.error('Немає BOT_TOKEN у .env');
   process.exit(1);
 }
+
+await initDb();
 
 const bot = new Telegraf(token);
 
@@ -39,8 +42,13 @@ function formatCm(n) {
   return `${n} см`;
 }
 
+function chatId(ctx) {
+  return ctx.chat?.id;
+}
+
 async function handlePlay(ctx) {
-  const user = getOrCreateUser(ctx.from.id, displayName(ctx));
+  const scope = chatId(ctx);
+  const user = getOrCreateUser(scope, ctx.from.id, displayName(ctx));
 
   if (hasPlayedToday(user)) {
     await ctx.reply(
@@ -52,8 +60,8 @@ async function handlePlay(ctx) {
   }
 
   const delta = randomDelta();
-  const lastUnlucky = getLastUnlucky();
-  const updated = playToday(user.telegram_id, delta);
+  const lastUnlucky = getLastUnlucky(scope);
+  const updated = playToday(scope, user.telegram_id, delta);
 
   const mentionUnlucky =
     delta >= 1 &&
@@ -72,12 +80,12 @@ async function handlePlay(ctx) {
   );
 
   if (delta < 0) {
-    setLastUnlucky(user.telegram_id, withoutMention(updated.nickname));
+    setLastUnlucky(scope, user.telegram_id, withoutMention(updated.nickname));
   }
 }
 
 async function handleLeaderboard(ctx) {
-  const top = getLeaderboard(10);
+  const top = getLeaderboard(chatId(ctx), 10);
 
   if (top.length === 0) {
     await ctx.reply(
@@ -99,7 +107,7 @@ async function handleLeaderboard(ctx) {
 }
 
 async function handleAllPlayers(ctx) {
-  const players = getAllPlayers();
+  const players = getAllPlayers(chatId(ctx));
 
   if (players.length === 0) {
     await ctx.reply(
