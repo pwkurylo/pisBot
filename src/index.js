@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { Telegraf } from 'telegraf';
 import {
   initDb,
+  ensureSeason,
   getOrCreateUser,
   hasPlayedToday,
   playToday,
@@ -9,6 +10,7 @@ import {
   setLastUnlucky,
   getLeaderboard,
   getAllPlayers,
+  getYearLeaders,
 } from './db.js';
 import { fillPlayMessage } from './playMessages.js';
 
@@ -47,6 +49,7 @@ function chatId(ctx) {
 }
 
 async function handlePlay(ctx) {
+  ensureSeason();
   const scope = chatId(ctx);
   const user = getOrCreateUser(scope, ctx.from.id, displayName(ctx));
 
@@ -84,12 +87,33 @@ async function handlePlay(ctx) {
   }
 }
 
+function formatYearLeaders(chatId) {
+  const leaders = getYearLeaders(chatId);
+  if (leaders.length === 0) {
+    return '';
+  }
+
+  const lines = leaders.map((leader) => {
+    const name = withoutMention(leader.nickname);
+    return (
+      `${leader.year} - в цьому році найбільшим хуєм був ${name} ` +
+      `з довжиною ${formatCm(leader.penis_length)}`
+    );
+  });
+
+  return `\n\n🏆 Лідери років:\n${lines.join('\n')}`;
+}
+
 async function handleLeaderboard(ctx) {
-  const top = getLeaderboard(chatId(ctx), 10);
+  ensureSeason();
+  const scope = chatId(ctx);
+  const top = getLeaderboard(scope, 10);
+  const yearLeaders = formatYearLeaders(scope);
 
   if (top.length === 0) {
     await ctx.reply(
-      'Поки нікого немає. Напиши «подрюнькати малого», щоб стати першим 👀',
+      'Поки нікого немає. Напиши «подрюнькати малого», щоб стати першим 👀' +
+        yearLeaders,
     );
     return;
   }
@@ -102,11 +126,13 @@ async function handleLeaderboard(ctx) {
 
   await ctx.reply(
     `В номінації «Найбільший хуй спільноти» сьогодні перемагає ${winner}\n\n` +
-      `🍆 Найбільший член:\n\n${lines.join('\n')}`,
+      `🍆 Найбільший член:\n\n${lines.join('\n')}` +
+      yearLeaders,
   );
 }
 
 async function handleAllPlayers(ctx) {
+  ensureSeason();
   const players = getAllPlayers(chatId(ctx));
 
   if (players.length === 0) {
@@ -145,9 +171,9 @@ bot.start(async (ctx) => {
     'Привіт! Це пісюнковий бот 🍆\n\n' +
       'Команди:\n' +
       '• подрюнькати малого / /podryunkaty — раз на день (−5…+10 см)\n' +
-      '• найбільший член / /leaderboard / /top_piska — топ гравців\n' +
+      '• найбільший член / /leaderboard / /top_piska — топ гравців і лідери років\n' +
       '• всі гравці / /players / /all_piska — повний список\n\n' +
-      'О 00:00 можна грати знову.',
+      'О 00:00 можна грати знову. 1 січня рахунок обнуляється, лідер року лишається.',
   );
 });
 
@@ -181,8 +207,28 @@ async function registerBotCommands() {
   }
 }
 
+function msUntilNextMidnight(now = new Date()) {
+  const next = new Date(now);
+  next.setHours(24, 0, 0, 0);
+  return next.getTime() - now.getTime();
+}
+
+function scheduleMidnightSeasonCheck() {
+  const delay = msUntilNextMidnight();
+  setTimeout(() => {
+    try {
+      ensureSeason();
+    } catch (err) {
+      console.error('Не вдалося перевірити сезон:', err);
+    }
+    scheduleMidnightSeasonCheck();
+  }, delay);
+}
+
 bot.launch().then(async () => {
   await registerBotCommands();
+  ensureSeason();
+  scheduleMidnightSeasonCheck();
   console.log('Пісюнковий бот запущено 🍆');
 });
 

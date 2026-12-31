@@ -138,9 +138,24 @@ export async function initDb() {
       telegram_id INTEGER NOT NULL,
       nickname TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS year_leaders (
+      chat_id INTEGER NOT NULL,
+      year INTEGER NOT NULL,
+      telegram_id INTEGER NOT NULL,
+      nickname TEXT NOT NULL,
+      penis_length INTEGER NOT NULL,
+      PRIMARY KEY (chat_id, year)
+    );
+
+    CREATE TABLE IF NOT EXISTS season_state (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      year INTEGER NOT NULL
+    );
   `);
 
   migrateStripMentionNicknames();
+  ensureSeason();
 }
 
 export function getOrCreateUser(chatId, telegramId, nickname) {
@@ -204,7 +219,9 @@ export function setLastUnlucky(chatId, telegramId, nickname) {
 export function getLeaderboard(chatId, limit = 10) {
   return db
     .prepare(
-      'SELECT nickname, penis_length FROM users WHERE chat_id = ? ORDER BY penis_length DESC, nickname ASC LIMIT ?',
+      `SELECT nickname, penis_length FROM users
+       WHERE chat_id = ? AND last_played_date IS NOT NULL
+       ORDER BY penis_length DESC, nickname ASC LIMIT ?`,
     )
     .all(chatId, limit);
 }
@@ -212,9 +229,71 @@ export function getLeaderboard(chatId, limit = 10) {
 export function getAllPlayers(chatId) {
   return db
     .prepare(
-      'SELECT nickname, penis_length FROM users WHERE chat_id = ? ORDER BY penis_length DESC, nickname ASC',
+      `SELECT nickname, penis_length FROM users
+       WHERE chat_id = ? AND last_played_date IS NOT NULL
+       ORDER BY penis_length DESC, nickname ASC`,
     )
     .all(chatId);
+}
+
+export function getYearLeaders(chatId) {
+  return db
+    .prepare(
+      `SELECT year, nickname, penis_length FROM year_leaders
+       WHERE chat_id = ?
+       ORDER BY year ASC`,
+    )
+    .all(chatId);
+}
+
+/** Close finished years: save the chat leader, then reset current scores. */
+export function ensureSeason(now = new Date()) {
+  const year = now.getFullYear();
+  const state = db.prepare('SELECT year FROM season_state WHERE id = 1').get();
+
+  if (!state) {
+    db.prepare('INSERT INTO season_state (id, year) VALUES (1, ?)').run(year);
+    return { rolled: false, year };
+  }
+
+  if (state.year >= year) {
+    return { rolled: false, year };
+  }
+
+  const closedYear = state.year;
+  const closeSeason = db.transaction(() => {
+    const chats = db.prepare('SELECT DISTINCT chat_id FROM users').all();
+    const saveLeader = db.prepare(
+      `INSERT OR IGNORE INTO year_leaders (chat_id, year, telegram_id, nickname, penis_length)
+       VALUES (?, ?, ?, ?, ?)`,
+    );
+    const topPlayer = db.prepare(
+      `SELECT telegram_id, nickname, penis_length FROM users
+       WHERE chat_id = ? AND (last_played_date IS NOT NULL OR penis_length != 0)
+       ORDER BY penis_length DESC, nickname ASC
+       LIMIT 1`,
+    );
+
+    for (const { chat_id: chatId } of chats) {
+      const leader = topPlayer.get(chatId);
+      if (!leader) continue;
+      saveLeader.run(
+        chatId,
+        closedYear,
+        leader.telegram_id,
+        leader.nickname,
+        leader.penis_length,
+      );
+    }
+
+    db.prepare('UPDATE users SET penis_length = 0, last_played_date = NULL').run();
+    db.prepare('DELETE FROM last_unlucky').run();
+    db.prepare('UPDATE season_state SET year = ? WHERE id = 1').run(year);
+  });
+
+  closeSeason();
+  console.log(`Сезон ${closedYear} закрито, лідерів збережено. Новий рік: ${year}`);
+  return { rolled: true, closedYear, year };
 }
 
 function todayDate() {
